@@ -1,0 +1,225 @@
+import type {
+    EllipticCurveParams,
+    LineParams,
+    Point,
+} from '../math/ellipticCurve';
+
+export class CanvasRenderer {
+    private canvas: HTMLCanvasElement;
+    private ctx: CanvasRenderingContext2D;
+    private width = 0;
+    private height = 0;
+    private scale = 60; // 1数学単位 = 60px
+
+    constructor(canvas: HTMLCanvasElement) {
+        this.canvas = canvas;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Canvas 2D context not available');
+        this.ctx = context;
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+    }
+
+    public resize(): void {
+        const dpr = window.devicePixelRatio || 1;
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = this.width * dpr;
+        this.canvas.height = this.height * dpr;
+        this.canvas.style.width = `${this.width}px`;   // ← この1行を追加
+        this.canvas.style.height = `${this.height}px`; // ← この1行を追加
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // 数学座標 -> 画面ピクセル座標
+    private toScreen(x: number, y: number): Point {
+        return {
+            x: this.width / 2 + x * this.scale,
+            y: this.height / 2 - y * this.scale,
+        };
+    }
+
+    // 画面ピクセル座標 -> 数学座標
+    public toMath(sx: number, sy: number): Point {
+        return {
+            x: (sx - this.width / 2) / this.scale,
+            y: (this.height / 2 - sy) / this.scale,
+        };
+    }
+
+    public clear(): void {
+        this.ctx.fillStyle = '#0d1117';
+        this.ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    public drawGrid(): void {
+        const ctx = this.ctx;
+        const halfW = this.width / 2 / this.scale;
+        const halfH = this.height / 2 / this.scale;
+
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+
+        // グリッド線
+        for (let x = Math.floor(-halfW); x <= Math.ceil(halfW); x++) {
+            const p1 = this.toScreen(x, -halfH);
+            const p2 = this.toScreen(x, halfH);
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+        }
+        for (let y = Math.floor(-halfH); y <= Math.ceil(halfH); y++) {
+            const p1 = this.toScreen(-halfW, y);
+            const p2 = this.toScreen(halfW, y);
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+        }
+
+        // 座標軸 (X軸, Y軸)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = 1.5;
+        const origin = this.toScreen(0, 0);
+        ctx.beginPath();
+        ctx.moveTo(0, origin.y);
+        ctx.lineTo(this.width, origin.y);
+        ctx.moveTo(origin.x, 0);
+        ctx.lineTo(origin.x, this.height);
+        ctx.stroke();
+    }
+
+    /**
+     * 楕円曲線 y^2 = x^3 + ax + b を等高線スキャン(マーチングスクエア簡易版)で途切れなく描画
+     */
+    public drawEllipticCurve(curve: EllipticCurveParams): void {
+        const ctx = this.ctx;
+        const { a, b } = curve;
+        const step = 4; // ピクセル解像度（小さいほど滑らか）
+
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#0284c7';
+        ctx.shadowBlur = 10;
+
+        const f = (x: number, y: number) => y * y - (x * x * x + a * x + b);
+
+        ctx.beginPath();
+        for (let sx = 0; sx < this.width; sx += step) {
+            for (let sy = 0; sy < this.height; sy += step) {
+                const p00 = this.toMath(sx, sy);
+                const p10 = this.toMath(sx + step, sy);
+                const p01 = this.toMath(sx, sy + step);
+                const p11 = this.toMath(sx + step, sy + step);
+
+                const v00 = f(p00.x, p00.y);
+                const v10 = f(p10.x, p10.y);
+                const v01 = f(p01.x, p01.y);
+                const v11 = f(p11.x, p11.y);
+
+                // 4隅の符号がすべて同じなら曲線はこのセルを通らない
+                if (
+                    (v00 > 0 && v10 > 0 && v01 > 0 && v11 > 0) ||
+                    (v00 < 0 && v10 < 0 && v01 < 0 && v11 < 0)
+                ) {
+                    continue;
+                }
+
+                // セル内のゼロ交差点を線形補間で結ぶ
+                const pts: Point[] = [];
+                const interp = (aVal: number, bVal: number, aPos: number, bPos: number) =>
+                    aPos + (bPos - aPos) * (aVal / (aVal - bVal));
+
+                if ((v00 > 0) !== (v10 > 0)) pts.push({ x: interp(v00, v10, sx, sx + step), y: sy });
+                if ((v10 > 0) !== (v11 > 0)) pts.push({ x: sx + step, y: interp(v10, v11, sy, sy + step) });
+                if ((v01 > 0) !== (v11 > 0)) pts.push({ x: interp(v01, v11, sx, sx + step), y: sy + step });
+                if ((v00 > 0) !== (v01 > 0)) pts.push({ x: sx, y: interp(v00, v01, sy, sy + step) });
+
+                if (pts.length >= 2) {
+                    ctx.moveTo(pts[0].x, pts[0].y);
+                    ctx.lineTo(pts[1].x, pts[1].y);
+                }
+            }
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    public drawLine(line: LineParams): void {
+        const ctx = this.ctx;
+        const halfW = this.width / 2 / this.scale + 1;
+        const p1 = this.toScreen(-halfW, line.m * -halfW + line.c);
+        const p2 = this.toScreen(halfW, line.m * halfW + line.c);
+
+        ctx.save();
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    public drawIntersections(points: Point[]): void {
+        const ctx = this.ctx;
+        ctx.save();
+
+        points.forEach((pt, idx) => {
+            const s = this.toScreen(pt.x, pt.y);
+
+            // 外側の光輪
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 14, 0, Math.PI * 2);
+            ctx.fill();
+
+            // コア点
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 座標ラベル
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '12px monospace';
+            ctx.fillText(
+                `P${idx + 1} (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`,
+                s.x + 12,
+                s.y - 10
+            );
+        });
+
+        ctx.restore();
+    }
+
+    public drawHUD(
+        curve: EllipticCurveParams,
+        line: LineParams,
+        intersections: Point[],
+        discriminant: number
+    ): void {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '14px monospace';
+
+        const lines = [
+            `Elliptic Curve: y² = x³ + (${curve.a.toFixed(2)})x + (${curve.b.toFixed(2)})`,
+            `Line:           y = (${line.m.toFixed(2)})x + (${line.c.toFixed(2)})`,
+            `Discriminant Δ: ${discriminant.toFixed(2)} ${discriminant > 0 ? '(2 Components / Loop)' : '(1 Component)'}`,
+            `Real Intersections (Bézout max 3): ${intersections.length}`,
+        ];
+
+        lines.forEach((text, i) => {
+            ctx.fillText(text, 20, 30 + i * 22);
+        });
+        ctx.restore();
+    }
+}
