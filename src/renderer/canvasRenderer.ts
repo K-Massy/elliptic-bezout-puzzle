@@ -32,7 +32,7 @@ export class CanvasRenderer {
     }
 
     // 数学座標 -> 画面ピクセル座標
-    private toScreen(x: number, y: number): Point {
+    public toScreen(x: number, y: number): Point {
         return {
             x: this.width / 2 + x * this.scale,
             y: this.height / 2 - y * this.scale,
@@ -220,6 +220,41 @@ export class CanvasRenderer {
         lines.forEach((text, i) => {
             ctx.fillText(text, 20, 30 + i * 22);
         });
+        ctx.restore();
+    }
+
+    /**
+     * ドラッグ可能なコントロールハンドルを描画する
+     */
+    public drawHandles(
+        handles: { pos: Point; color: string; label: string; isHovered: boolean }[]
+    ): void {
+        const ctx = this.ctx;
+        ctx.save();
+
+        for (const h of handles) {
+            const s = this.toScreen(h.pos.x, h.pos.y);
+            const radius = h.isHovered ? 10 : 7;
+
+            // 外側のリング（ホバー時に大きく光る）
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, radius + 4, 0, Math.PI * 2);
+            ctx.strokeStyle = h.color;
+            ctx.lineWidth = h.isHovered ? 2.5 : 1.5;
+            ctx.stroke();
+
+            // 内側の塗りつぶし
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = h.isHovered ? '#ffffff' : h.color;
+            ctx.fill();
+
+            // ラベル
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '11px monospace';
+            ctx.fillText(h.label, s.x + 14, s.y + 4);
+        }
+
         ctx.restore();
     }
 }
