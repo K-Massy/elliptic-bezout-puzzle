@@ -4,6 +4,8 @@ import type {
     Point,
 } from '../math/ellipticCurve';
 
+import type { TargetNode } from '../stages/world1'; // ← 追加
+
 export class CanvasRenderer {
     private canvas: HTMLCanvasElement;
     private ctx: CanvasRenderingContext2D;
@@ -254,6 +256,63 @@ export class CanvasRenderer {
             ctx.font = '11px monospace';
             ctx.fillText(h.label, s.x + 14, s.y + 4);
         }
+
+        ctx.restore();
+    }
+
+    /**
+     * ターゲット（緑）とトラップ（赤）を描画する
+     */
+    public drawNodes(
+        nodes: TargetNode[],
+        hitStates: boolean[],
+        type: 'target' | 'trap'
+    ): void {
+        const ctx = this.ctx;
+        ctx.save();
+
+        nodes.forEach((node, i) => {
+            const s = this.toScreen(node.pos.x, node.pos.y);
+            const rPx = node.radius * this.scale;
+            const isHit = hitStates[i];
+
+            const baseColor = type === 'target' ? '#10b981' : '#ef4444'; // 緑 or 赤
+            const glowColor = type === 'target' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)';
+
+            // ヒット時の塗りつぶしオーラ
+            if (isHit) {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, rPx + 6, 0, Math.PI * 2);
+                ctx.fillStyle = glowColor;
+                ctx.fill();
+            }
+
+            // ターゲット円（点線または実線）
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, rPx, 0, Math.PI * 2);
+            ctx.strokeStyle = isHit ? '#ffffff' : baseColor;
+            ctx.lineWidth = isHit ? 3 : 2;
+            if (!isHit) ctx.setLineDash([4, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 中心の小さな印（トラップは × マーク、ターゲットは小円）
+            if (type === 'trap') {
+                ctx.beginPath();
+                ctx.moveTo(s.x - 5, s.y - 5);
+                ctx.lineTo(s.x + 5, s.y + 5);
+                ctx.moveTo(s.x + 5, s.y - 5);
+                ctx.lineTo(s.x - 5, s.y + 5);
+                ctx.strokeStyle = baseColor;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = isHit ? '#ffffff' : baseColor;
+                ctx.fill();
+            }
+        });
 
         ctx.restore();
     }
