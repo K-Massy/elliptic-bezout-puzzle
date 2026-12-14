@@ -11,9 +11,17 @@ const renderer = new CanvasRenderer(canvas);
 const state = new GameState();
 const input = new InputHandler(canvas, renderer, state);
 
-const ui = new UIOverlay(state, () => {
-    startStage(state.currentStageIndex + 1);
-});
+const ui = new UIOverlay(
+    state,
+    () => {
+        state.loadStage(state.currentStageIndex + 1);
+        ui.updateStage(state.currentStage);
+    },
+    () => {
+        state.resetStage();
+        ui.updateStage(state.currentStage);
+    }
+);
 
 function startStage(index: number) {
     state.loadStage(index);
@@ -39,8 +47,11 @@ function loop(now: number) {
     renderer.drawGrid();
     renderer.drawEllipticCurve(state.curveParams);
     renderer.drawLine(state.lineParams);
-    renderer.drawNodes(state.currentStage.targets, targetHits, 'target');
+
+    const holdProgress = state.isCleared ? 1 : state.holdTimer / state.requiredHoldTime;
+    renderer.drawNodes(state.currentStage.targets, targetHits, 'target', holdProgress);
     renderer.drawNodes(state.currentStage.traps, trapHits, 'trap');
+
     renderer.drawIntersections(intersections);
     renderer.drawHandles(input.getActiveHandles());
     renderer.drawHUD(state.curveParams, state.lineParams, intersections, discriminant);

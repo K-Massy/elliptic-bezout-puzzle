@@ -39,6 +39,10 @@ export class GameState {
         this.syncHandlesFromLine();
     }
 
+    public resetStage(): void {
+        this.loadStage(this.currentStageIndex);
+    }
+
     public updateLineFromHandles(): void {
         const dx = this.lineCtrl2.x - this.lineCtrl1.x;
         if (Math.abs(dx) < 0.05) return;
