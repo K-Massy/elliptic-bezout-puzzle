@@ -266,7 +266,8 @@ export class CanvasRenderer {
     public drawNodes(
         nodes: TargetNode[],
         hitStates: boolean[],
-        type: 'target' | 'trap'
+        type: 'target' | 'trap',
+        holdProgress = 0
     ): void {
         const ctx = this.ctx;
         ctx.save();
@@ -295,6 +296,19 @@ export class CanvasRenderer {
             if (!isHit) ctx.setLineDash([4, 4]);
             ctx.stroke();
             ctx.setLineDash([]);
+
+            // ホールド進行度ゲージ（ターゲットかつ進行中のみ表示）
+            if (type === 'target' && holdProgress > 0) {
+                const startAngle = -Math.PI / 2; // 12時の位置からスタート
+                const endAngle = startAngle + Math.PI * 2 * Math.min(holdProgress, 1);
+
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, rPx + 9, startAngle, endAngle);
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 3.5;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+            }
 
             // 中心の小さな印（トラップは × マーク、ターゲットは小円）
             if (type === 'trap') {

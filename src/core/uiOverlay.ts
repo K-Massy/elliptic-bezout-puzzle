@@ -7,7 +7,11 @@ export class UIOverlay {
     private stageHintEl: HTMLParagraphElement;
     private clearBannerEl: HTMLDivElement;
 
-    constructor(state: GameState, onNextStage: () => void) {
+    constructor(
+        state: GameState,
+        onNextStage: () => void,
+        onResetStage: () => void
+    ) {
         const overlay = document.createElement('div');
         overlay.style.cssText = `
       position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
@@ -16,9 +20,27 @@ export class UIOverlay {
     `;
         document.body.appendChild(overlay);
 
+        // タイトルとリセットボタンを横並びにするヘッダー行
+        const headerRow = document.createElement('div');
+        headerRow.style.cssText = `
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; margin-bottom: 6px;
+    `;
+        overlay.appendChild(headerRow);
+
         this.stageTitleEl = document.createElement('h2');
-        this.stageTitleEl.style.cssText = 'font-size: 18px; margin-bottom: 6px; color: #38bdf8;';
-        overlay.appendChild(this.stageTitleEl);
+        this.stageTitleEl.style.cssText = 'font-size: 18px; margin: 0; color: #38bdf8;';
+        headerRow.appendChild(this.stageTitleEl);
+
+        const resetBtn = document.createElement('button');
+        resetBtn.textContent = 'Reset (R)';
+        resetBtn.style.cssText = `
+      pointer-events: auto; background: rgba(30, 41, 59, 0.85); color: #cbd5e1;
+      border: 1px solid #475569; border-radius: 6px; padding: 3px 10px;
+      font-size: 12px; cursor: pointer;
+    `;
+        resetBtn.addEventListener('click', onResetStage);
+        headerRow.appendChild(resetBtn);
 
         this.stageHintEl = document.createElement('p');
         this.stageHintEl.style.cssText = 'font-size: 14px; color: #cbd5e1; margin-bottom: 12px;';
@@ -42,6 +64,14 @@ export class UIOverlay {
         overlay.appendChild(this.clearBannerEl);
 
         document.getElementById('next-stage-btn')?.addEventListener('click', onNextStage);
+
+        // Rキーでもリセット可能にする
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'r' || e.key === 'R') {
+                onResetStage();
+            }
+        });
+
         this.setupDebugGUI(state);
     }
 
