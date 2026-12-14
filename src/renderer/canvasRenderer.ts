@@ -170,32 +170,80 @@ export class CanvasRenderer {
         const ctx = this.ctx;
         ctx.save();
 
+        const margin = 28; // 画面端からの余白(px)
+
         points.forEach((pt, idx) => {
             const s = this.toScreen(pt.x, pt.y);
+            const isOffscreen =
+                s.x < 0 || s.x > this.width || s.y < 0 || s.y > this.height;
 
-            // 外側の光輪
-            ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
-            ctx.beginPath();
-            ctx.arc(s.x, s.y, 14, 0, Math.PI * 2);
-            ctx.fill();
+            if (!isOffscreen) {
+                // --- 画面内：通常の交点描画 ---
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 14, 0, Math.PI * 2);
+                ctx.fill();
 
-            // コア点
-            ctx.fillStyle = '#facc15';
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
+                ctx.fillStyle = '#facc15';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
 
-            // 座標ラベル
-            ctx.fillStyle = '#fef08a';
-            ctx.font = '12px monospace';
-            ctx.fillText(
-                `P${idx + 1} (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`,
-                s.x + 12,
-                s.y - 10
-            );
+                ctx.fillStyle = '#fef08a';
+                ctx.font = '12px monospace';
+                ctx.fillText(
+                    `P${idx + 1} (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`,
+                    s.x + 12,
+                    s.y - 10
+                );
+            } else {
+                // --- 画面外：画面端インジケーター描画 ---
+                const cx = this.width / 2;
+                const cy = this.height / 2;
+                const dx = s.x - cx;
+                const dy = s.y - cy;
+                const angle = Math.atan2(dy, dx);
+
+                // 画面中心から交点へのベクトルと、余白付き画面枠との交点を求める
+                const maxW = cx - margin;
+                const maxH = cy - margin;
+                const scaleX = dx !== 0 ? Math.abs(maxW / dx) : Infinity;
+                const scaleY = dy !== 0 ? Math.abs(maxH / dy) : Infinity;
+                const t = Math.min(scaleX, scaleY);
+
+                const ix = cx + dx * t;
+                const iy = cy + dy * t;
+
+                // 方向を示す三角形マーカー
+                ctx.save();
+                ctx.translate(ix, iy);
+                ctx.rotate(angle);
+
+                ctx.fillStyle = '#facc15';
+                ctx.strokeStyle = '#0d1117';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(10, 0);
+                ctx.lineTo(-7, -7);
+                ctx.lineTo(-4, 0);
+                ctx.lineTo(-7, 7);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+
+                // ラベル（P1, P2...）を矢印の少し内側に表示
+                const labelX = ix - Math.cos(angle) * 22;
+                const labelY = iy - Math.sin(angle) * 22;
+                ctx.fillStyle = '#fef08a';
+                ctx.font = 'bold 11px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`P${idx + 1}`, labelX, labelY);
+            }
         });
 
         ctx.restore();
