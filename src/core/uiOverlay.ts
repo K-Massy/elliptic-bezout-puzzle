@@ -1,33 +1,54 @@
 import GUI from 'lil-gui';
-import type { StageData } from '../stages/world1';
+import { WORLD1_STAGES, type StageData } from '../stages/world1'; // ★WORLD1_STAGESを追加
 import type { GameState } from './gameState';
 
 export class UIOverlay {
+    private stageSelectEl: HTMLSelectElement; // ★追加
     private stageTitleEl: HTMLHeadingElement;
     private stageHintEl: HTMLParagraphElement;
     private clearBannerEl: HTMLDivElement;
-    private currentHint = ''; // ★追加：元のヒント文を保持
+    private currentHint = '';
 
     constructor(
         state: GameState,
         onNextStage: () => void,
-        onResetStage: () => void
+        onResetStage: () => void,
+        onSelectStage: (index: number) => void // ★追加
     ) {
         const overlay = document.createElement('div');
         overlay.style.cssText = `
       position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
       text-align: center; color: #f8fafc; font-family: sans-serif;
-      pointer-events: none; user-select: none; width: 90%; max-width: 600px;
+      pointer-events: none; user-select: none; width: 90%; max-width: 680px;
     `;
         document.body.appendChild(overlay);
 
-        // タイトルとリセットボタンを横並びにするヘッダー行
+        // ステージ選択・タイトル・リセットボタンを横並びにするヘッダー行
         const headerRow = document.createElement('div');
         headerRow.style.cssText = `
       display: flex; align-items: center; justify-content: center;
-      gap: 12px; margin-bottom: 6px;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 6px;
     `;
         overlay.appendChild(headerRow);
+
+        // ★追加：ステージセレクター（ドロップダウン）
+        this.stageSelectEl = document.createElement('select');
+        this.stageSelectEl.style.cssText = `
+      pointer-events: auto; background: rgba(30, 41, 59, 0.9); color: #38bdf8;
+      border: 1px solid #475569; border-radius: 6px; padding: 3px 8px;
+      font-size: 12px; font-weight: bold; cursor: pointer; outline: none;
+    `;
+        WORLD1_STAGES.forEach((st, idx) => {
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            // タイトルから "1-1" などのステージ番号部分を抽出して表示
+            opt.textContent = st.title.split(':')[0] || `Stage ${idx + 1}`;
+            this.stageSelectEl.appendChild(opt);
+        });
+        this.stageSelectEl.addEventListener('change', () => {
+            onSelectStage(Number(this.stageSelectEl.value));
+        });
+        headerRow.appendChild(this.stageSelectEl);
 
         this.stageTitleEl = document.createElement('h2');
         this.stageTitleEl.style.cssText = 'font-size: 18px; margin: 0; color: #38bdf8;';
@@ -66,7 +87,6 @@ export class UIOverlay {
 
         document.getElementById('next-stage-btn')?.addEventListener('click', onNextStage);
 
-        // Rキーでもリセット可能にする
         window.addEventListener('keydown', (e) => {
             if (e.key === 'r' || e.key === 'R') {
                 onResetStage();
@@ -93,15 +113,15 @@ export class UIOverlay {
         lineFolder.add(state.lineParams, 'c', -4, 4, 0.05).listen().onChange(() => state.syncHandlesFromLine());
     }
 
-    public updateStage(stage: StageData): void {
+    public updateStage(stage: StageData, stageIndex = 0): void { // ★stageIndex引数を追加
+        this.stageSelectEl.value = String(stageIndex); // ★ドロップダウンの表示を同期
         this.stageTitleEl.textContent = stage.title;
-        this.currentHint = stage.hint; // ★追加
+        this.currentHint = stage.hint;
         this.stageHintEl.textContent = stage.hint;
-        this.stageHintEl.style.color = '#cbd5e1'; // ★追加（色リセット）
+        this.stageHintEl.style.color = '#cbd5e1';
         this.clearBannerEl.style.display = 'none';
     }
 
-    // ★追加：トラップ接触状態に応じてヒント欄を切り替える
     public setTrapWarning(isTriggered: boolean): void {
         if (isTriggered) {
             this.stageHintEl.textContent = '⚠ トラップに接触中！交点をトラップから離してください';
