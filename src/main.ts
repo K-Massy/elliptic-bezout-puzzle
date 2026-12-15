@@ -37,6 +37,7 @@ function loop(now: number) {
     lastTime = now;
 
     const { intersections, discriminant, targetHits, trapHits, justCleared } = state.evaluate(dt);
+    ui.setTrapWarning(!state.isCleared && trapHits.some(Boolean));
 
     if (justCleared) {
         input.dragging = null;
