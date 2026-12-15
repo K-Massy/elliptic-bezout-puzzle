@@ -15,14 +15,19 @@ const ui = new UIOverlay(
     state,
     () => {
         state.loadStage(state.currentStageIndex + 1);
-        ui.updateStage(state.currentStage);
+        ui.updateStage(state.currentStage, state.currentStageIndex);
     },
     () => {
         state.resetStage();
-        ui.updateStage(state.currentStage);
+        ui.updateStage(state.currentStage, state.currentStageIndex);
+    },
+    (index: number) => {
+        state.loadStage(index);
+        ui.updateStage(state.currentStage, state.currentStageIndex);
     }
 );
 
+// 初回ロード時の呼び出しも同様に更新してください
 function startStage(index: number) {
     state.loadStage(index);
     ui.updateStage(state.currentStage);
