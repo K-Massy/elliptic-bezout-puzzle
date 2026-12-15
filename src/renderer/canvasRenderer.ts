@@ -358,6 +358,25 @@ export class CanvasRenderer {
                 ctx.stroke();
             }
 
+            // ★追加：トラップ接触時の警告演出（広がる赤い波紋＋ラベル）
+            if (type === 'trap' && isHit) {
+                const pulse = (performance.now() % 800) / 800; // 0.8秒周期で0→1へループ
+                const rippleRadius = rPx + 4 + pulse * 18;
+                const alpha = 1 - pulse;
+
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, rippleRadius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(248, 113, 113, ${alpha.toFixed(2)})`;
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.fillStyle = '#fca5a5';
+                ctx.font = 'bold 11px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillText('TRAP!', s.x, s.y + rPx + 8);
+            }
+
             // 中心の小さな印（トラップは × マーク、ターゲットは小円）
             if (type === 'trap') {
                 ctx.beginPath();

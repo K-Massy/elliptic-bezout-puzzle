@@ -6,6 +6,7 @@ export class UIOverlay {
     private stageTitleEl: HTMLHeadingElement;
     private stageHintEl: HTMLParagraphElement;
     private clearBannerEl: HTMLDivElement;
+    private currentHint = ''; // ★追加：元のヒント文を保持
 
     constructor(
         state: GameState,
@@ -94,8 +95,21 @@ export class UIOverlay {
 
     public updateStage(stage: StageData): void {
         this.stageTitleEl.textContent = stage.title;
+        this.currentHint = stage.hint; // ★追加
         this.stageHintEl.textContent = stage.hint;
+        this.stageHintEl.style.color = '#cbd5e1'; // ★追加（色リセット）
         this.clearBannerEl.style.display = 'none';
+    }
+
+    // ★追加：トラップ接触状態に応じてヒント欄を切り替える
+    public setTrapWarning(isTriggered: boolean): void {
+        if (isTriggered) {
+            this.stageHintEl.textContent = '⚠ トラップに接触中！交点をトラップから離してください';
+            this.stageHintEl.style.color = '#f87171';
+        } else {
+            this.stageHintEl.textContent = this.currentHint;
+            this.stageHintEl.style.color = '#cbd5e1';
+        }
     }
 
     public showClear(): void {
