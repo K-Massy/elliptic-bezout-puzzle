@@ -1,6 +1,7 @@
 export interface Point {
     x: number;
     y: number;
+    multiplicity?: number; // ★追加：重複度（1: 通常交点, 2: 接点/重解, 3: 変曲点接線）
 }
 
 export interface EllipticCurveParams {
@@ -67,6 +68,7 @@ function solveCubicReal(p: number, q: number, r: number): number[] {
 
 /**
  * 楕円曲線 y^2 = x^3 + ax + b と 直線 y = mx + c の交点をすべて求める
+ * 近接する解はゲームプレイ上の「接線（重解）」として重複度付きで統合する
  */
 export function findLineIntersections(
     curve: EllipticCurveParams,
@@ -82,8 +84,29 @@ export function findLineIntersections(
     const r = b - c * c;
 
     const xs = solveCubicReal(p, q, r);
-    return xs.map((x) => ({
+    const rawPts: Point[] = xs.map((x) => ({
         x,
         y: m * x + c,
+        multiplicity: 1,
     }));
+
+    // プレイヤー操作で「ほぼ接している」状態を重解（multiplicity >= 2）として統合
+    const TANGENT_THRESHOLD = 0.14;
+    const merged: Point[] = [];
+
+    for (const pt of rawPts) {
+        const last = merged[merged.length - 1];
+        if (last && Math.hypot(pt.x - last.x, pt.y - last.y) <= TANGENT_THRESHOLD) {
+            const m1 = last.multiplicity ?? 1;
+            const m2 = pt.multiplicity ?? 1;
+            const totalM = m1 + m2;
+            last.x = (last.x * m1 + pt.x * m2) / totalM;
+            last.y = (last.y * m1 + pt.y * m2) / totalM;
+            last.multiplicity = totalM;
+        } else {
+            merged.push({ ...pt });
+        }
+    }
+
+    return merged;
 }
