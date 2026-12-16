@@ -59,11 +59,15 @@ export class GameState {
         const intersections = findLineIntersections(this.curveParams, this.lineParams);
         const discriminant = calcDiscriminant(this.curveParams);
 
-        const targetHits = this.currentStage.targets.map((target) =>
-            intersections.some(
-                (pt) => Math.hypot(pt.x - target.pos.x, pt.y - target.pos.y) <= target.radius
-            )
-        );
+        const targetHits = this.currentStage.targets.map((target) => {
+            const reqMult = target.requiredMultiplicity ?? 1;
+            return intersections.some(
+                (pt) =>
+                    Math.hypot(pt.x - target.pos.x, pt.y - target.pos.y) <= target.radius &&
+                    (pt.multiplicity ?? 1) >= reqMult
+            );
+        });
+
         const trapHits = this.currentStage.traps.map((trap) =>
             intersections.some(
                 (pt) => Math.hypot(pt.x - trap.pos.x, pt.y - trap.pos.y) <= trap.radius

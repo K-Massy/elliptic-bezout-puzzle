@@ -178,13 +178,25 @@ export class CanvasRenderer {
                 s.x < 0 || s.x > this.width || s.y < 0 || s.y > this.height;
 
             if (!isOffscreen) {
-                // --- 画面内：通常の交点描画 ---
-                ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+                const mult = pt.multiplicity ?? 1;
+
+                // 重解（接点）の場合は追加のパルス外輪を描画
+                if (mult >= 2) {
+                    ctx.strokeStyle = '#fb923c';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, 13, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // 外側の光輪
+                ctx.fillStyle = mult >= 2 ? 'rgba(251, 146, 60, 0.35)' : 'rgba(250, 204, 21, 0.25)';
                 ctx.beginPath();
                 ctx.arc(s.x, s.y, 14, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.fillStyle = '#facc15';
+                // コア点
+                ctx.fillStyle = mult >= 2 ? '#fb923c' : '#facc15';
                 ctx.strokeStyle = '#ffffff';
                 ctx.lineWidth = 2;
                 ctx.beginPath();
@@ -192,10 +204,12 @@ export class CanvasRenderer {
                 ctx.fill();
                 ctx.stroke();
 
-                ctx.fillStyle = '#fef08a';
+                // 座標ラベル（重解なら [×2] を表示）
+                ctx.fillStyle = mult >= 2 ? '#fed7aa' : '#fef08a';
                 ctx.font = '12px monospace';
+                const multTag = mult >= 2 ? ` [×${mult} Tangent]` : '';
                 ctx.fillText(
-                    `P${idx + 1} (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`,
+                    `P${idx + 1} (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})${multTag}`,
                     s.x + 12,
                     s.y - 10
                 );
@@ -393,8 +407,17 @@ export class CanvasRenderer {
                 ctx.fillStyle = isHit ? '#ffffff' : baseColor;
                 ctx.fill();
             }
+            // 接線ターゲット（requiredMultiplicity >= 2）は内側に二重リングを描画
+            if (type === 'target' && (node.requiredMultiplicity ?? 1) >= 2) {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, rPx * 0.62, 0, Math.PI * 2);
+                ctx.strokeStyle = isHit ? '#ffffff' : '#34d399';
+                ctx.lineWidth = 1.5;
+                if (!isHit) ctx.setLineDash([3, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
         });
-
         ctx.restore();
     }
 }

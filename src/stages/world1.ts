@@ -3,6 +3,7 @@ import type { EllipticCurveParams, LineParams, Point } from '../math/ellipticCur
 export interface TargetNode {
     pos: Point;
     radius: number; // 当たり判定の半径（数学座標単位）
+    requiredMultiplicity?: number; // ★追加：2以上なら「接線（重解）」が必要
 }
 
 export interface StageData {
@@ -60,5 +61,18 @@ export const WORLD1_STAGES: StageData[] = [
         traps: [
             { pos: { x: -1.0, y: 0.0 }, radius: 0.25 },
         ],
+    },
+    {
+        id: 4,
+        title: '2-1: Tangent Line (Multiplicity = 2)',
+        hint: '直線を楕円曲線のループ上部に「接する」ように当て、二重の交点を作ろう',
+        initialCurve: { a: -3.0, b: 1.0 },
+        initialLine: { m: 0.2, c: 1.8 },
+        lockCurve: true,
+        targets: [
+            { pos: { x: -0.86, y: 1.13 }, radius: 0.26, requiredMultiplicity: 2 }, // 接点（重解）
+            { pos: { x: 2.11, y: 2.61 }, radius: 0.26 }, // 通常の交点
+        ],
+        traps: [],
     },
 ];
