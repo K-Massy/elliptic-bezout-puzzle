@@ -75,4 +75,32 @@ export const WORLD1_STAGES: StageData[] = [
         ],
         traps: [],
     },
+    {
+        id: 5,
+        title: '2-2: Curve Tangent (Deform to Kiss)',
+        hint: '直線は固定！青いハンドルで楕円曲線を歪めて、直線にピタリと接させよう',
+        initialCurve: { a: -0.5, b: -1.25 },
+        initialLine: { m: 0.5, c: 1.0 },
+        lockLine: true, // 直線固定、曲線変形のみで接線を作る
+        targets: [
+            { pos: { x: -1.0, y: 0.5 }, radius: 0.26, requiredMultiplicity: 2 }, // 接点（重解）
+            { pos: { x: 2.25, y: 2.13 }, radius: 0.26 }, // 通常の交点
+        ],
+        traps: [],
+    },
+    {
+        id: 6,
+        title: '2-3: Lower Loop Tangent & Trap',
+        hint: 'ループ内部の赤いトラップを避けつつ、ループの「底」に直線を接させよう',
+        initialCurve: { a: -3.0, b: 1.0 },
+        initialLine: { m: 0.4, c: -0.6 },
+        lockCurve: true,
+        targets: [
+            { pos: { x: -0.52, y: -1.55 }, radius: 0.26, requiredMultiplicity: 2 }, // 下側接点（重解）
+            { pos: { x: 1.53, y: -0.12 }, radius: 0.26 }, // 通常の交点
+        ],
+        traps: [
+            { pos: { x: 0.0, y: -0.6 }, radius: 0.25 }, // ループ内部への切り込みを防ぐトラップ
+        ],
+    },
 ];
