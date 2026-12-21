@@ -111,6 +111,11 @@ export class UIOverlay {
         const lineFolder = gui.addFolder('Line');
         lineFolder.add(state.lineParams, 'm', -3, 3, 0.05).listen().onChange(() => state.syncHandlesFromLine());
         lineFolder.add(state.lineParams, 'c', -4, 4, 0.05).listen().onChange(() => state.syncHandlesFromLine());
+
+        const parabolaFolder = gui.addFolder('Parabola');
+        parabolaFolder.add(state.parabolaParams, 'p', -2, 2, 0.05).listen().onChange(() => state.syncHandlesFromParabola());
+        parabolaFolder.add(state.parabolaParams, 'q', -2, 2, 0.05).listen().onChange(() => state.syncHandlesFromParabola());
+        parabolaFolder.add(state.parabolaParams, 'r', -4, 4, 0.05).listen().onChange(() => state.syncHandlesFromParabola());
     }
 
     public updateStage(stage: StageData, stageIndex = 0): void { // ★stageIndex引数を追加

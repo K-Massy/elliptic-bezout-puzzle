@@ -110,3 +110,158 @@ export function findLineIntersections(
 
     return merged;
 }
+
+export interface ParabolaParams {
+    p: number; // x = p*y^2 + q*y + r の2次の係数
+    q: number; // 1次の係数
+    r: number; // x切片（定数項）
+}
+
+/**
+ * 複素数演算用ヘルパー（Durand-Kerner法用）
+ */
+interface Complex {
+    re: number;
+    im: number;
+}
+
+function cAdd(a: Complex, b: Complex): Complex {
+    return { re: a.re + b.re, im: a.im + b.im };
+}
+
+function cSub(a: Complex, b: Complex): Complex {
+    return { re: a.re - b.re, im: a.im - b.im };
+}
+
+function cMul(a: Complex, b: Complex): Complex {
+    return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re };
+}
+
+function cDiv(a: Complex, b: Complex): Complex {
+    const denom = b.re * b.re + b.im * b.im;
+    if (denom < 1e-30) return { re: 0, im: 0 };
+    return {
+        re: (a.re * b.re + a.im * b.im) / denom,
+        im: (a.im * b.re - a.re * b.im) / denom,
+    };
+}
+
+/**
+ * 任意次数の実係数多項式 c[0]*z^n + c[1]*z^(n-1) + ... + c[n] = 0 のすべての実数解を求める
+ */
+function solvePolynomialReal(coeffs: number[]): number[] {
+    // 先頭のゼロ係数を除去（p=0 で直線になった場合などの次数低下に対応）
+    let start = 0;
+    while (start < coeffs.length - 1 && Math.abs(coeffs[start]) < 1e-10) {
+        start++;
+    }
+    const c = coeffs.slice(start);
+    const deg = c.length - 1;
+    if (deg <= 0) return [];
+
+    // モニック多項式（最高次係数 = 1）に正規化
+    const lead = c[0];
+    const norm = c.map((v) => v / lead);
+
+    if (deg === 1) {
+        return [-norm[1]];
+    }
+
+    // 初期値を複素平面上の円周上に非対称配置
+    const roots: Complex[] = [];
+    for (let k = 0; k < deg; k++) {
+        const angle = (2 * Math.PI * k) / deg + 0.137;
+        const radius = 1.15;
+        roots.push({
+            re: radius * Math.cos(angle),
+            im: radius * Math.sin(angle),
+        });
+    }
+
+    // ホーナー法で多項式の値を評価
+    const evalPoly = (z: Complex): Complex => {
+        let acc: Complex = { re: 1, im: 0 };
+        for (let i = 1; i <= deg; i++) {
+            acc = cAdd(cMul(acc, z), { re: norm[i], im: 0 });
+        }
+        return acc;
+    };
+
+    // Durand-Kerner反復（最大80回で倍精度収束）
+    for (let iter = 0; iter < 80; iter++) {
+        let maxStep = 0;
+        for (let i = 0; i < deg; i++) {
+            const fz = evalPoly(roots[i]);
+            let prod: Complex = { re: 1, im: 0 };
+            for (let j = 0; j < deg; j++) {
+                if (i !== j) {
+                    prod = cMul(prod, cSub(roots[i], roots[j]));
+                }
+            }
+            const delta = cDiv(fz, prod);
+            roots[i] = cSub(roots[i], delta);
+            const stepSize = Math.hypot(delta.re, delta.im);
+            if (stepSize > maxStep) maxStep = stepSize;
+        }
+        if (maxStep < 1e-11) break;
+    }
+
+    // 虚部がほぼ0のものを実数解として抽出
+    const realRoots = roots
+        .filter((z) => Math.abs(z.im) < 1e-5)
+        .map((z) => z.re)
+        .sort((a, b) => a - b);
+
+    return realRoots;
+}
+
+/**
+ * 楕円曲線 y^2 = x^3 + ax + b と 横向き放物線 x = p*y^2 + q*y + r の交点（最大6個）を求める
+ */
+export function findParabolaIntersections(
+    curve: EllipticCurveParams,
+    parabola: ParabolaParams
+): Point[] {
+    const { a, b } = curve;
+    const { p, q, r } = parabola;
+
+    // x = p*y^2 + q*y + r を y^2 = x^3 + ax + b に代入:
+    // (p*y^2 + q*y + r)^3 + a*(p*y^2 + q*y + r) + b - y^2 = 0
+    // 6次多項式 c6*y^6 + c5*y^5 + c4*y^4 + c3*y^3 + c2*y^2 + c1*y + c0 = 0 の係数
+    const c6 = p * p * p;
+    const c5 = 3 * p * p * q;
+    const c4 = 3 * p * p * r + 3 * p * q * q;
+    const c3 = q * q * q + 6 * p * q * r;
+    const c2 = 3 * p * r * r + 3 * q * q * r + a * p - 1;
+    const c1 = 3 * q * r * r + a * q;
+    const c0 = r * r * r + a * r + b;
+
+    const ys = solvePolynomialReal([c6, c5, c4, c3, c2, c1, c0]);
+
+    const rawPts: Point[] = ys.map((y) => ({
+        x: p * y * y + q * y + r,
+        y,
+        multiplicity: 1,
+    }));
+
+    // 接線（重解）クラスタリングを同様に適用
+    const TANGENT_THRESHOLD = 0.14;
+    const merged: Point[] = [];
+
+    for (const pt of rawPts) {
+        const last = merged[merged.length - 1];
+        if (last && Math.hypot(pt.x - last.x, pt.y - last.y) <= TANGENT_THRESHOLD) {
+            const m1 = last.multiplicity ?? 1;
+            const m2 = pt.multiplicity ?? 1;
+            const totalM = m1 + m2;
+            last.x = (last.x * m1 + pt.x * m2) / totalM;
+            last.y = (last.y * m1 + pt.y * m2) / totalM;
+            last.multiplicity = totalM;
+        } else {
+            merged.push({ ...pt });
+        }
+    }
+
+    return merged;
+}
+

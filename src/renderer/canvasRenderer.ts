@@ -2,6 +2,7 @@ import type {
     EllipticCurveParams,
     LineParams,
     Point,
+    ParabolaParams,
 } from '../math/ellipticCurve';
 
 import type { TargetNode } from '../stages/world1'; // ← 追加
@@ -166,6 +167,32 @@ export class CanvasRenderer {
         ctx.restore();
     }
 
+    public drawParabola(parabola: ParabolaParams): void {
+        const ctx = this.ctx;
+        const halfH = this.height / 2 / this.scale + 1;
+        const step = 0.05;
+
+        ctx.save();
+        ctx.strokeStyle = '#fb923c'; // 鮮やかなオレンジの破線
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+
+        let first = true;
+        for (let y = -halfH; y <= halfH; y += step) {
+            const x = parabola.p * y * y + parabola.q * y + parabola.r;
+            const s = this.toScreen(x, y);
+            if (first) {
+                ctx.moveTo(s.x, s.y);
+                first = false;
+            } else {
+                ctx.lineTo(s.x, s.y);
+            }
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
     public drawIntersections(points: Point[]): void {
         const ctx = this.ctx;
         ctx.save();
@@ -267,18 +294,24 @@ export class CanvasRenderer {
         curve: EllipticCurveParams,
         line: LineParams,
         intersections: Point[],
-        discriminant: number
+        discriminant: number,
+        parabola?: ParabolaParams
     ): void {
         const ctx = this.ctx;
         ctx.save();
         ctx.fillStyle = '#e2e8f0';
         ctx.font = '14px monospace';
 
+        const secondEq = parabola
+            ? `Parabola:       x = (${parabola.p.toFixed(2)})y² + (${parabola.q.toFixed(2)})y + (${parabola.r.toFixed(2)})`
+            : `Line:           y = (${line.m.toFixed(2)})x + (${line.c.toFixed(2)})`;
+        const maxLabel = parabola ? 'Bézout max 6' : 'Bézout max 3';
+
         const lines = [
             `Elliptic Curve: y² = x³ + (${curve.a.toFixed(2)})x + (${curve.b.toFixed(2)})`,
-            `Line:           y = (${line.m.toFixed(2)})x + (${line.c.toFixed(2)})`,
+            secondEq,
             `Discriminant Δ: ${discriminant.toFixed(2)} ${discriminant > 0 ? '(2 Components / Loop)' : '(1 Component)'}`,
-            `Real Intersections (Bézout max 3): ${intersections.length}`,
+            `Real Intersections (${maxLabel}): ${intersections.length}`,
         ];
 
         lines.forEach((text, i) => {
