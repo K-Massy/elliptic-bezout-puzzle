@@ -52,7 +52,11 @@ function loop(now: number) {
     renderer.clear();
     renderer.drawGrid();
     renderer.drawEllipticCurve(state.curveParams);
-    renderer.drawLine(state.lineParams);
+    if (state.isParabolaStage) {
+        renderer.drawParabola(state.parabolaParams);
+    } else {
+        renderer.drawLine(state.lineParams);
+    }
 
     const holdProgress = state.isCleared ? 1 : state.holdTimer / state.requiredHoldTime;
     renderer.drawNodes(state.currentStage.targets, targetHits, 'target', holdProgress);
@@ -60,7 +64,13 @@ function loop(now: number) {
 
     renderer.drawIntersections(intersections);
     renderer.drawHandles(input.getActiveHandles());
-    renderer.drawHUD(state.curveParams, state.lineParams, intersections, discriminant);
+    renderer.drawHUD(
+        state.curveParams,
+        state.lineParams,
+        intersections,
+        discriminant,
+        state.isParabolaStage ? state.parabolaParams : undefined
+    );
 
     requestAnimationFrame(loop);
 }

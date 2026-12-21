@@ -1,4 +1,5 @@
-import type { EllipticCurveParams, LineParams, Point } from '../math/ellipticCurve';
+import type { EllipticCurveParams, LineParams, ParabolaParams, Point } from '../math/ellipticCurve';
+
 
 export interface TargetNode {
     pos: Point;
@@ -12,8 +13,10 @@ export interface StageData {
     hint: string;
     initialCurve: EllipticCurveParams;
     initialLine: LineParams;
+    initialParabola?: ParabolaParams;
     lockCurve?: boolean; // 曲線を固定して直線だけ動かすステージ用
     lockLine?: boolean;  // 直線を固定して曲線だけ曲げるステージ用
+    lockParabola?: boolean;
     targets: TargetNode[];
     traps: TargetNode[];
 }
@@ -101,6 +104,44 @@ export const WORLD1_STAGES: StageData[] = [
         ],
         traps: [
             { pos: { x: 0.0, y: -0.6 }, radius: 0.25 }, // ループ内部への切り込みを防ぐトラップ
+        ],
+    },
+    {
+        id: 7,
+        title: "3-1: Bézout's Theorem (3 × 2 = 6)",
+        hint: 'オレンジのハンドルで放物線を操作し、ベズーの定理が示す「最大6つの交点」すべてを射抜こう！',
+        initialCurve: { a: -3.0, b: 1.0 },
+        initialLine: { m: 0, c: 0 },
+        initialParabola: { p: 0.6, q: 0.0, r: -2.6 },
+        lockCurve: true,
+        targets: [
+            { pos: { x: -1.87, y: 0.48 }, radius: 0.25 },
+            { pos: { x: -1.87, y: -0.48 }, radius: 0.25 },
+            { pos: { x: -0.42, y: 1.13 }, radius: 0.25 },
+            { pos: { x: -0.42, y: -1.13 }, radius: 0.25 },
+            { pos: { x: 2.28, y: 1.79 }, radius: 0.25 },
+            { pos: { x: 2.28, y: -1.79 }, radius: 0.25 },
+        ],
+        traps: [],
+    },
+    {
+        id: 8,
+        title: '3-2: Six Intersections & Twin Traps',
+        hint: '中央の2つのトラップを避けながら、曲線と放物線の両方を操り6交点を完成させよう！',
+        initialCurve: { a: -2.4, b: 1.2 },
+        initialLine: { m: 0, c: 0 },
+        initialParabola: { p: 1.1, q: 0.0, r: -2.4 },
+        targets: [
+            { pos: { x: -1.87, y: 0.48 }, radius: 0.26 },
+            { pos: { x: -1.87, y: -0.48 }, radius: 0.26 },
+            { pos: { x: -0.42, y: 1.13 }, radius: 0.26 },
+            { pos: { x: -0.42, y: -1.13 }, radius: 0.26 },
+            { pos: { x: 2.28, y: 1.79 }, radius: 0.26 },
+            { pos: { x: 2.28, y: -1.79 }, radius: 0.26 },
+        ],
+        traps: [
+            { pos: { x: -1.2, y: 0.0 }, radius: 0.24 },
+            { pos: { x: 0.4, y: 0.0 }, radius: 0.24 },
         ],
     },
 ];
