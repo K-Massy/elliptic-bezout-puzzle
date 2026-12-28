@@ -28,9 +28,10 @@ const ui = new UIOverlay(
 );
 
 // 初回ロード時の呼び出しも同様に更新してください
+// 1. 初回ロード時に stageIndex (0) も渡す
 function startStage(index: number) {
     state.loadStage(index);
-    ui.updateStage(state.currentStage);
+    ui.updateStage(state.currentStage, state.currentStageIndex);
 }
 
 startStage(0);
@@ -44,19 +45,15 @@ function loop(now: number) {
     const { intersections, discriminant, targetHits, trapHits, justCleared } = state.evaluate(dt);
     ui.setTrapWarning(!state.isCleared && trapHits.some(Boolean));
 
+    // 2. loop 内の justCleared 時に現在のステージ情報を渡す
     if (justCleared) {
         input.dragging = null;
-        ui.showClear();
+        ui.showClear(state.currentStage, state.currentStageIndex);
     }
-
     renderer.clear();
     renderer.drawGrid();
     renderer.drawEllipticCurve(state.curveParams);
-    if (state.isParabolaStage) {
-        renderer.drawParabola(state.parabolaParams);
-    } else {
-        renderer.drawLine(state.lineParams);
-    }
+    renderer.drawLine(state.lineParams);
 
     const holdProgress = state.isCleared ? 1 : state.holdTimer / state.requiredHoldTime;
     renderer.drawNodes(state.currentStage.targets, targetHits, 'target', holdProgress);
@@ -64,13 +61,7 @@ function loop(now: number) {
 
     renderer.drawIntersections(intersections);
     renderer.drawHandles(input.getActiveHandles());
-    renderer.drawHUD(
-        state.curveParams,
-        state.lineParams,
-        intersections,
-        discriminant,
-        state.isParabolaStage ? state.parabolaParams : undefined
-    );
+    renderer.drawHUD(state.curveParams, state.lineParams, intersections, discriminant);
 
     requestAnimationFrame(loop);
 }
